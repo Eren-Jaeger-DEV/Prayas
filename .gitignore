@@ -1,0 +1,32 @@
+# Environment secrets
+.env
+
+# Local storage and log directory
+prayas_data/
+
+# Local databases and logs
+*.db
+*.log
+celerybeat-schedule*
+
+# Python cache and byte-code
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Python virtual environments
+.venv/
+venv/
+env/
+ENV/
+
+# Exclude markdown docs, developer scripts, and AI configuration
+*.md
+scripts/
+.agents/
+.gemini/
+
