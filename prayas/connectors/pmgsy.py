@@ -1,5 +1,6 @@
 import os
 import csv
+import random
 import time
 import hashlib
 from datetime import datetime
@@ -22,17 +23,22 @@ class PmgsyConnector(BaseConnector):
         self.priority = 2
 
     def discover(self) -> List[DatasetMeta]:
-        return [
-            DatasetMeta(
-                dataset_id="pmgsy_roads_jharkhand_2026",
-                name="PMGSY Rural Roads - Jharkhand 2026",
-                source_url="http://omms.nic.in/dbdump/jharkhand_2026.csv",
-                last_modified=datetime.now().strftime("%Y-%m-%d"),
-                expected_format="csv",
-                estimated_rows=5,
-                checksum=None
+        states = ["jharkhand", "bihar", "up", "maharashtra", "punjab"]
+        datasets = []
+        for state in states:
+            state_title = "Uttar Pradesh" if state == "up" else state.title()
+            datasets.append(
+                DatasetMeta(
+                    dataset_id=f"pmgsy_roads_{state}_2026",
+                    name=f"PMGSY Rural Roads - {state_title} 2026",
+                    source_url=f"http://omms.nic.in/dbdump/{state}_2026.csv",
+                    last_modified=datetime.now().strftime("%Y-%m-%d"),
+                    expected_format="csv",
+                    estimated_rows=50,
+                    checksum=None
+                )
             )
-        ]
+        return datasets
 
     def fetch(self, dataset: DatasetMeta) -> FetchResult:
         t0 = time.time()
@@ -43,12 +49,52 @@ class PmgsyConnector(BaseConnector):
         # In mock mode, write realistic rural road datasets
         logger.info("Running PMGSY connector in Mock Mode", dataset_id=dataset.dataset_id)
         headers = ["road_id", "road_name", "state", "district", "block", "length_km", "sanctioned_cost_inr", "contractor_name", "award_date"]
-        rows = [
-            ["JH-01-R01", " Punjab Morinda to Dhansar Road Construction", "Jharkhand", "Dhanbad", "Dhansar", "5.4", "24000000", "Morinda Power Grid Corp", "12-Jan-2026 12:00 AM"],
-            ["JH-01-R02", "Upgradation of link road to Koruthode village", "Jharkhand", "Ranchi", "Koruthode", "3.2", "15000000", "Bihar Rural Contractors Association", "18-Feb-2026 12:00 AM"],
-            ["JH-01-R03", "Ranchi Town bypass connecting link segment", "Jharkhand", "Ranchi", "Bariyatu", "8.1", "48000000", "Noida Infrastructure Builders", "05-Mar-2026 12:00 AM"]
+        
+        # Resolve target state from dataset_id
+        state_key = "Jharkhand"
+        for s in ["bihar", "up", "maharashtra", "punjab", "jharkhand"]:
+            if s in dataset.dataset_id.lower():
+                state_key = "Uttar Pradesh" if s == "up" else s.title()
+                break
+
+        # Seed random for deterministic state generation
+        random.seed(dataset.dataset_id)
+        districts = {
+            "Bihar": ["Patna", "Saran", "Gaya", "Muzaffarpur"],
+            "Jharkhand": ["Ranchi", "Dhanbad", "Jamshedpur", "Bokaro"],
+            "Uttar Pradesh": ["Noida", "Lucknow", "Kanpur", "Varanasi"],
+            "Punjab": ["Ludhiana", "Amritsar", "Jalandhar", "Patiala"],
+            "Maharashtra": ["Mumbai", "Pune", "Nagpur", "Thane"]
+        }.get(state_key, ["Ranchi"])
+        
+        road_prefixes = [
+            "Upgradation of link road from NH to",
+            "Construction of metalled road at",
+            "Widening and black-topping of rural road in",
+            "PMGSY link pavement connecting",
+            "Pothole repair and resurfacing works near"
         ]
         
+        contractors = [
+            "Noida Infrastructure Builders",
+            "Bihar Rural Contractors Association",
+            "Punjab Morinda Infrastructure",
+            "Durga Precision PWD Contractors",
+            "Apex Road Buildcon Ltd"
+        ]
+        
+        rows = []
+        for i in range(1, 51):
+            road_id = f"{state_key[:2].upper()}-RD-2026-{1000 + i}"
+            dist = random.choice(districts)
+            blk = f"Block-{random.randint(1, 10)}"
+            name = f"{random.choice(road_prefixes)} {dist} segment-{i}"
+            length = f"{round(random.uniform(2.0, 15.0), 1)}"
+            cost = str(random.randint(1_000_000, 30_000_000))
+            contr = random.choice(contractors)
+            date = f"{random.randint(1, 28):02d}-Feb-2026 12:00 AM"
+            rows.append([road_id, name, state_key, dist, blk, length, cost, contr, date])
+            
         with open(local_path, "w", newline="", encoding="utf-8") as f:
             writer = csv.writer(f)
             writer.writerow(headers)
