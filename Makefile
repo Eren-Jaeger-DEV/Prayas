@@ -9,5 +9,17 @@ beat:
 test:
 	pytest tests/
 
+review:
+	python scripts/review_web.py --port 8080
+
+backfill:
+	python scripts/generate_historical_data.py
+
+run:
+	python scripts/run_connector.py $(connector)
+
 clean:
-	rm -rf __pycache__ .pytest_cache prayas/__pycache__ prayas/core/__pycache__ prayas/connectors/__pycache__
+	find . -type d -name "__pycache__" -exec rm -rf {} +
+	find . -type d -name ".pytest_cache" -exec rm -rf {} +
+	rm -f celerybeat-schedule
+
