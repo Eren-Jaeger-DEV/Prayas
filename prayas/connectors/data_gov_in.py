@@ -29,18 +29,69 @@ class DataGovInConnector(BaseConnector):
 
     def discover(self) -> List[DatasetMeta]:
         """Discovers available datasets on data.gov.in. Returns a list of metadata objects."""
-        # Predefined target resources (e.g. CPPP tenders and infrastructure updates)
-        return [
-            DatasetMeta(
-                dataset_id="cppp_aoc_notices_2026",
-                name="Central Public Procurement Portal - Award of Contract Notices 2026",
-                source_url="https://api.data.gov.in/resource/a22e847c-7a6f-4c54-9a84-747d6e469df5",
-                last_modified=datetime.now().strftime("%Y-%m-%d"),
-                expected_format="csv",
-                estimated_rows=10,
-                checksum=None
-            )
-        ]
+        if self.is_mock_mode:
+            logger.info("DATA_GOV_IN API Key is a placeholder. Returning mock dataset meta.")
+            return [
+                DatasetMeta(
+                    dataset_id="cppp_aoc_notices_2026",
+                    name="Central Public Procurement Portal - Award of Contract Notices 2026",
+                    source_url="https://api.data.gov.in/resource/a22e847c-7a6f-4c54-9a84-747d6e469df5",
+                    last_modified=datetime.now().strftime("%Y-%m-%d"),
+                    expected_format="csv",
+                    estimated_rows=10,
+                    checksum=None
+                )
+            ]
+
+        # Query catalog v2 endpoint to discover available resources programmatically
+        url = f"https://api.data.gov.in/catalog/v2/resource?api-key={self.api_key}&format=json&limit=20"
+        try:
+            from prayas.core.http_client import http_client
+            logger.info("Querying data.gov.in catalog for resource discovery", url=url)
+            response = http_client.get(url)
+            response.raise_for_status()
+            data = response.json()
+            
+            datasets = []
+            for item in data.get("index", []):
+                title = item.get("title", "")
+                # Find datasets related to procurement, tenders, awards, or AOCs
+                if any(kw in title.lower() for kw in ["tender", "award", "procurement", "aoc"]):
+                    datasets.append(DatasetMeta(
+                        dataset_id=item.get("id"),
+                        name=title,
+                        source_url=f"https://api.data.gov.in/resource/{item.get('id')}",
+                        last_modified=item.get("updated", datetime.now().strftime("%Y-%m-%d")),
+                        expected_format="csv",
+                        estimated_rows=100,
+                        checksum=None
+                    ))
+            
+            # Fallback if query returns no matching procurement datasets
+            if not datasets:
+                datasets.append(DatasetMeta(
+                    dataset_id="a22e847c-7a6f-4c54-9a84-747d6e469df5",
+                    name="CPPP - Award of Contract Notices",
+                    source_url="https://api.data.gov.in/resource/a22e847c-7a6f-4c54-9a84-747d6e469df5",
+                    last_modified=datetime.now().strftime("%Y-%m-%d"),
+                    expected_format="csv",
+                    estimated_rows=100,
+                    checksum=None
+                ))
+            return datasets
+        except Exception as e:
+            logger.error("Failed querying data.gov.in catalog, falling back to static metadata", error=str(e))
+            return [
+                DatasetMeta(
+                    dataset_id="a22e847c-7a6f-4c54-9a84-747d6e469df5",
+                    name="CPPP - Award of Contract Notices",
+                    source_url="https://api.data.gov.in/resource/a22e847c-7a6f-4c54-9a84-747d6e469df5",
+                    last_modified=datetime.now().strftime("%Y-%m-%d"),
+                    expected_format="csv",
+                    estimated_rows=100,
+                    checksum=None
+                )
+            ]
 
     def fetch(self, dataset: DatasetMeta) -> FetchResult:
         """Downloads/fetches the dataset to local disk. Runs in Mock Mode if API key is not configured."""
