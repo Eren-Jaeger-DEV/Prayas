@@ -49,6 +49,12 @@ CREATE TABLE IF NOT EXISTS raw_files (
     file_size_bytes INTEGER,
     fetched_at      TEXT DEFAULT (datetime('now'))
 );
+
+-- Optimize lookup queries for deduplication checking and human review listings
+CREATE INDEX IF NOT EXISTS idx_staged_rows_source_ref ON staged_rows (source_id, source_ref);
+CREATE INDEX IF NOT EXISTS idx_staged_rows_batch_id ON staged_rows (batch_id);
+CREATE INDEX IF NOT EXISTS idx_batches_status ON batches (status);
+
 """
 
 class StagingDB:
